@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Lab 8.3 - Native APIs Demo</title>
+<style>
+  body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;margin:0;padding:20px;
+    background:linear-gradient(135deg,#4CAF50 0%,#45a049 100%);color:#fff}
+  .container{max-width:980px;margin:0 auto;background:rgba(255,255,255,.1);
+    padding:28px;border-radius:16px;backdrop-filter:blur(8px)}
+  .section{background:rgba(255,255,255,.1);padding:18px;border-radius:12px;margin:16px 0}
+  .button{background:rgba(255,255,255,.2);border:2px solid #fff;color:#fff;padding:10px 20px;border-radius:24px;
+    cursor:pointer;margin:6px;transition:.2s}
+  .button:hover{background:#fff;color:#4CAF50;transform:translateY(-1px)}
+  .result{background:rgba(0,0,0,.25);padding:12px;border-radius:8px;font-family:monospace;white-space:pre-wrap}
+  .file-content{background:#fff;color:#333;padding:12px;border-radius:8px;max-height:240px;overflow:auto}
+  textarea{width:100%;height:140px;border:none;border-radius:8px;padding:10px;resize:vertical;font-family:monospace}
+  .loading{color:#FFD700}.success{color:#90EE90}.error{color:#FF6B6B}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🖥️ Lab 8.3 – Native APIs Demo</h1>
+
+  <div class="section">
+    <h3>📁 File Operations</h3>
+    <button class="button" onclick="openFile()">📂 เปิดไฟล์</button>
+    <button class="button" onclick="exportCSV()">📊 Export Agent CSV</button>
+    <button class="button" onclick="saveEditor()">💾 บันทึกจาก Editor</button>
+    <div class="result" id="fileResult">พร้อมทดสอบ file operations</div>
+    <div id="fileContent" class="file-content" style="display:none"></div>
+  </div>
+
+  <div class="section">
+    <h3>📝 Text Editor</h3>
+    <textarea id="textEditor"># Agent Report
+วันที่: (จะบันทึกเป็นไฟล์ได้)</textarea>
+  </div>
+
+  <div class="section">
+    <h3>🔔 Desktop Notifications</h3>
+    <button class="button" onclick="basicNotify()">🔔 ทดสอบ Notification</button>
+    <button class="button" onclick="agentLogin()">🟢 Agent Login</button>
+    <button class="button" onclick="urgentAlert()">🚨 Urgent Alert</button>
+    <div class="result" id="notiResult">พร้อมทดสอบ notifications</div>
+  </div>
+
+  <div class="section">
+    <h3>🖱️ System Tray</h3>
+    <button class="button" onclick="hideToTray()">👁️ ซ่อนไป Tray</button>
+    <div class="result" id="trayResult">• คลิกขวาที่ tray icon เพื่อเปิดเมนู
+• Hotkeys: Ctrl+1/2/3 เปลี่ยนสถานะเร็ว
+• ปิดหน้าต่าง = ซ่อนไป tray (แอปยังทำงาน)</div>
+  </div>
+</div>
+
+<script>
+const show = (id, msg, cls='')=>{
+  const el=document.getElementById(id);
+  const t=new Date().toLocaleTimeString('th-TH');
+  el.textContent=`[${t}] ${msg}`;
+  el.className=`result ${cls}`;
+};
+
+// File
+async function openFile(){
+  show('fileResult','กำลังเปิดไฟล์...','loading');
+  const r=await window.nativeAPI.openFile();
+  if(r?.success){
+    show('fileResult',`เปิดไฟล์: ${r.fileName} (${r.size} chars)`,'success');
+    const fc=document.getElementById('fileContent');
+    fc.style.display='block'; fc.textContent=r.content;
+    document.getElementById('textEditor').value=r.content;
+  }else if(r?.cancelled){ show('fileResult','ยกเลิก',''); }
+  else{ show('fileResult',`Error: ${r?.error}`,'error'); }
+}
+async function exportCSV(){
+  show('fileResult','กำลังสร้าง CSV...','loading');
+  const csv=[
+    'Agent ID,Name,Status,Extension,Department,Total Calls,Avg Call Time',
+    'AG001,Alice Johnson,Available,1001,Sales,15,245',
+    'AG002,Bob Smith,Busy,1002,Support,8,312',
+    'AG003,Carol Lee,Break,1003,Sales,12,198'
+  ].join('\n');
+  const name=`agent-report-${new Date().toISOString().slice(0,10)}.csv`;
+  const r=await window.nativeAPI.saveFile(csv,name);
+  if(r?.success){ show('fileResult',`บันทึก CSV ที่: ${r.filePath}`,'success'); }
+  else if(r?.cancelled){ show('fileResult','ยกเลิก',''); }
+  else{ show('fileResult',`Error: ${r?.error}`,'error'); }
+}
+async function saveEditor(){
+  const txt=document.getElementById('textEditor').value;
+  if(!txt.trim()) return show('fileResult','ไม่มีเนื้อหา','error');
+  show('fileResult','กำลังบันทึก...','loading');
+  const r=await window.nativeAPI.saveFile(txt,`my-document-${Date.now()}.txt`);
+  if(r?.success){ show('fileResult',`บันทึกไฟล์ที่: ${r.filePath}`,'success'); }
+  else if(r?.cancelled){ show('fileResult','ยกเลิก',''); }
+  else{ show('fileResult',`Error: ${r?.error}`,'error'); }
+}
+
+// Notifications
+async function basicNotify(){
+  show('notiResult','กำลังแจ้งเตือน...','loading');
+  const r=await window.nativeAPI.showNotification('Agent Wallboard','ทดสอบ Notification 🎉');
+  if(r?.success) show('notiResult','แสดง notification แล้ว','success');
+}
+async function agentLogin(){
+  show('notiResult','แจ้งเตือน login...','loading');
+  const r=await window.nativeAPI.notifyAgentEvent('Alice Johnson','login',{});
+  if(r?.success) show('notiResult','แจ้งเตือน Agent Login แล้ว','success');
+}
+async function urgentAlert(){
+  show('notiResult','แจ้งเตือนด่วน...','loading');
+  const r=await window.nativeAPI.showNotification('🚨 Critical','ระบบโทรศัพท์มีปัญหา',true);
+  if(r?.success) show('notiResult','แจ้งเตือนด่วนแล้ว','success');
+}
+
+// Tray events
+window.nativeAPI.onStatusChangedFromTray((data)=>{
+  show('trayResult',`เปลี่ยนสถานะจาก Tray → ${data.newStatus}`,'success');
+});
+
+// Hook จากเมนู (Ctrl+O / Ctrl+S)
+window.nativeAPI.onMenuOpen(()=>openFile());
+window.nativeAPI.onMenuSave(()=>saveEditor());
+</script>
+</body>
+</html>
